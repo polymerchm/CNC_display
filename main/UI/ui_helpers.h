@@ -3,8 +3,8 @@
 // LVGL version: 8.3.11
 // Project name: SquareLine_Project
 
-#ifndef _SQUARELINE_PROJECT_UI_HELPERS_H
-#define _SQUARELINE_PROJECT_UI_HELPERS_H
+#ifndef MAIN_UI_UI_HELPERS
+#define MAIN_UI_UI_HELPERS
 
 #ifdef __cplusplus
 extern "C" {
@@ -131,4 +131,4 @@ void _ui_switch_theme(int val)
 } /*extern "C"*/
 #endif
 
-#endif
+#endif  /* MAIN_UI_UI_HELPERS */

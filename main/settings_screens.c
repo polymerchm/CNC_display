@@ -28,7 +28,7 @@ static const char *TAG = "SETTINGS";
 /*================ configuration: edit these ===============*/
 /*==========================================================*/
 
-static const uint8_t ACCESS_CODE[] = {1, 2, 3, 4}; // four digits, 0-9
+static const uint8_t ACCESS_CODE[] = {9, 6, 4, 8}; // four digits, 0-9
 #define CODE_LEN ((int)sizeof(ACCESS_CODE))
 #define CODE_MAX_TRIES 3             // wrong attempts before returning to main
 #define CODE_IDLE_TIMEOUT_MS 30000   // code screen gives up after 30 s idle
