@@ -233,6 +233,10 @@ void ads1115_set_sps(ads1115_t *ads, ads1115_sps_t sps);
  *        - The 16-bit raw conversion result (0 to 32767 for positive voltages).
  *        - 0 if an invalid channel is provided or a communication error occurs.
  */
+/** Single-ended read of one channel. Returns ESP_OK and sets *out, or an
+ *  error (I2C failure / conversion timeout) without blocking indefinitely. */
+esp_err_t ads1115_read_raw(ads1115_t *ads, uint8_t channel, uint16_t *out);
+
 uint16_t ads1115_get_raw(ads1115_t *ads, uint8_t channel);
 
 /**

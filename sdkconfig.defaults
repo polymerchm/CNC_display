@@ -1,0 +1,3 @@
+# LVGL port sleeps 5 ms between frames; at 100 Hz that rounds to 0 ticks
+# and the LVGL task starves the idle task (task watchdog). Keep at 1000.
+CONFIG_FREERTOS_HZ=1000

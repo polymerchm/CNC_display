@@ -107,6 +107,7 @@ ROTARY ENCODER
 #define ADC_ADDR (0x48)
 #define RELAY_ADDR (0x3F)
 #define DAC_ADDR (0x60)
+#define I2C_TIMEOUT_MS 50 // never block forever on the shared I2C bus
 
 /*==========================================================*/
 /*====================== globals ===========================*/
@@ -410,7 +411,15 @@ static void ADC_task(void *arg)
     adc_data_queue = xQueueCreate(ACD_DATA_QUEUE_LENGTH, sizeof(next_adc));
 
     while(1) {
-        raw_input = ads1115_get_raw(&ads1115_handle, 0);
+        esp_err_t err = ads1115_read_raw(&ads1115_handle, 0, &raw_input);
+        if (err != ESP_OK)
+        {
+            // a glitch on the shared I2C bus: log it, try to free the bus, carry on
+            ESP_LOGW(TAG, "ADC read failed: %s - resetting I2C bus", esp_err_to_name(err));
+            i2c_master_bus_reset(bus_handle);
+            vTaskDelay(pdMS_TO_TICKS(100));
+            continue;
+        }
         next_adc = ads1115_raw_to_voltage(&ads1115_handle, raw_input);
         if(xQueueSendToBack(adc_data_queue, &next_adc, pdMS_TO_TICKS(100)) != pdTRUE) {
             ESP_LOGI(TAG, "Could not queue adc data value");
@@ -481,7 +490,9 @@ static void run_sense_relay_close_event(void *arg, void *data)
     relay_register.relay_3 = 0;
     relay_register.relay_4 = 0;
     ESP_LOGI(TAG, "relays register is %x", relay_register);
-    ESP_ERROR_CHECK(i2c_master_transmit(relays, &relay_register.raw, sizeof(relay_register.raw), -1));
+    esp_err_t err = i2c_master_transmit(relays, &relay_register.raw, sizeof(relay_register.raw), I2C_TIMEOUT_MS);
+    if (err != ESP_OK)
+        ESP_LOGE(TAG, "relay write failed: %s", esp_err_to_name(err));
 }
 
 static void run_sense_relay_open_event(void *arg, void *data)
@@ -492,7 +503,9 @@ static void run_sense_relay_open_event(void *arg, void *data)
     ESP_ERROR_CHECK(gptimer_stop(gptimer));
     relay_register.raw = 0xf0;
     ESP_LOGI(TAG, "relays register is %x", relay_register);
-    ESP_ERROR_CHECK(i2c_master_transmit(relays, &relay_register.raw, sizeof(relay_register.raw), -1));
+    esp_err_t err = i2c_master_transmit(relays, &relay_register.raw, sizeof(relay_register.raw), I2C_TIMEOUT_MS);
+    if (err != ESP_OK)
+        ESP_LOGE(TAG, "relay write failed: %s", esp_err_to_name(err));
 }
 
 /*
@@ -650,7 +663,7 @@ void app_main(void)
     // pull all relays to open (active low)
 
     relay_register.raw = 0xf0;
-    ESP_ERROR_CHECK(i2c_master_transmit(relays, &relay_register.raw, sizeof(relay_register.raw), -1));
+    ESP_ERROR_CHECK(i2c_master_transmit(relays, &relay_register.raw, sizeof(relay_register.raw), I2C_TIMEOUT_MS));
 
     /**************************** LCD ************************ */
 

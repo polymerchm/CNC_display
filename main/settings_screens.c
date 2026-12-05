@@ -399,7 +399,7 @@ static void code_screen_create(void)
     s_code_msg = make_label(s_code_scr, &lv_font_montserrat_18, COLOR_RED, "");
     lv_obj_align(s_code_msg, LV_ALIGN_CENTER, 0, 52);
 
-    lv_obj_t *hint = make_label(s_code_scr, &lv_font_montserrat_14, COLOR_HINT,
+    lv_obj_t *hint = make_label(s_code_scr, &lv_font_montserrat_14, COLOR_WHITE,
                                 "Turn: digit    Click: next    Hold: cancel");
     lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -10);
 
@@ -504,14 +504,14 @@ static void settings_refresh(void)
     {
         bool focused = (s_focus == i);
         bool editing = focused && s_editing;
-        lv_color_t accent = editing ? COLOR_ORANGE : COLOR_CYAN;
+        lv_color_t accent = editing ? COLOR_YELLOW : COLOR_CYAN;
 
         set_box_focus(s_row[i], focused, accent);
 
         char buf[24];
         format_value(i, buf, sizeof(buf));
         lv_label_set_text(s_row_value[i], buf);
-        lv_obj_set_style_text_color(s_row_value[i], editing ? COLOR_ORANGE : COLOR_WHITE, 0);
+        lv_obj_set_style_text_color(s_row_value[i], editing ? COLOR_YELLOW : COLOR_WHITE, 0);
     }
 
     bool save_focused = (s_focus == FOCUS_SAVE);
@@ -542,16 +542,16 @@ static void settings_screen_create(void)
         lv_obj_t *name = make_label(s_row[i], &lv_font_montserrat_18, COLOR_CYAN, PARAMS[i].name);
         lv_obj_align(name, LV_ALIGN_LEFT_MID, 10, 0);
 
-        s_row_value[i] = make_label(s_row[i], &lv_font_montserrat_22, COLOR_WHITE, "");
+        s_row_value[i] = make_label(s_row[i], &lv_font_unscii_16, COLOR_WHITE, ""); // 1-bit font, crisp like the main screen numbers
         lv_obj_align(s_row_value[i], LV_ALIGN_RIGHT_MID, -10, 0);
     }
 
     s_save_box = make_box(s_set_scr, ROW_W, SAVE_H);
     lv_obj_align(s_save_box, LV_ALIGN_TOP_MID, 0, row_y(SETTINGS_PARAM_COUNT - 1) + ROW_H + 6);
-    s_save_lbl = make_label(s_save_box, &lv_font_montserrat_18, COLOR_WHITE, "Save & Exit");
+    s_save_lbl = make_label(s_save_box, &lv_font_unscii_16, COLOR_WHITE, "Save & Exit");
     lv_obj_center(s_save_lbl);
 
-    s_hint = make_label(s_set_scr, &lv_font_montserrat_14, COLOR_HINT, "");
+    s_hint = make_label(s_set_scr, &lv_font_montserrat_14, COLOR_WHITE, "");
     lv_obj_align(s_hint, LV_ALIGN_BOTTOM_MID, 0, -3);
 }
 

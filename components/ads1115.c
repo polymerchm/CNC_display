@@ -5,6 +5,18 @@
  */
 
 #include "ads1115.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "esp_log.h"
+
+static const char *TAG = "ADS1115";
+
+/* Never wait forever on the shared I2C bus: a stuck transfer must return an
+   error instead of freezing every task that uses the bus. */
+#define ADS_I2C_TIMEOUT_MS 50
+/* 128 SPS = ~8 ms per conversion; give up after ~50 ms */
+#define ADS_POLL_INTERVAL_MS 2
+#define ADS_POLL_MAX_TRIES 25
 
 static esp_err_t write_register(ads1115_t *ads, uint8_t reg, uint16_t data)
 {
@@ -17,7 +29,7 @@ static esp_err_t write_register(ads1115_t *ads, uint8_t reg, uint16_t data)
     buffer[1] = (uint8_t)(data >> 8);   // MSB
     buffer[2] = (uint8_t)(data & 0xFF); // LSB
 
-    return i2c_master_transmit(ads->i2c_handle, buffer, sizeof(buffer), -1);
+    return i2c_master_transmit(ads->i2c_handle, buffer, sizeof(buffer), ADS_I2C_TIMEOUT_MS);
 }
 
 
@@ -29,7 +41,7 @@ static esp_err_t read_register(ads1115_t *ads, uint8_t reg, uint16_t *out)
 
     uint8_t buffer[2];
 
-    esp_err_t ret =  i2c_master_transmit_receive(ads->i2c_handle, &reg, 1, buffer, 2, -1);
+    esp_err_t ret =  i2c_master_transmit_receive(ads->i2c_handle, &reg, 1, buffer, 2, ADS_I2C_TIMEOUT_MS);
 
     if (ret == ESP_OK) {
         *out = (uint16_t)((buffer[0] << 8) | buffer[1]);
@@ -77,28 +89,50 @@ void ads1115_set_sps(ads1115_t *ads, ads1115_sps_t sps)
 /**
  * @brief Internal helper to perform a measurement with a specific MUX configuration.
  */
-static uint16_t measure_differential(ads1115_t *ads, uint16_t mux_setting)
+static esp_err_t measure(ads1115_t *ads, uint16_t mux_setting, uint16_t *out)
 {
-    if (ads == NULL) return 0;
+    if (ads == NULL || out == NULL) return ESP_ERR_INVALID_ARG;
 
     ads->config &= ~ADS_REG_CONFIG_MUX_MASK;
     ads->config |= mux_setting;
     ads->config |= ADS_REG_CONFIG_OS_START;
 
+    esp_err_t err = write_register(ads, ADS_REG_CONFIG_ADDRESS, ads->config);
+    if (err != ESP_OK) return err;
 
-    if (write_register(ads, ADS_REG_CONFIG_ADDRESS, ads->config) != ESP_OK) {
-        return 0;
+    // wait for the conversion, sleeping between polls and giving up eventually
+    // (the old loop spun forever without yielding if a read failed)
+    for (int i = 0; i < ADS_POLL_MAX_TRIES; i++) {
+        vTaskDelay(pdMS_TO_TICKS(ADS_POLL_INTERVAL_MS));
+        uint16_t status = 0;
+        err = read_register(ads, ADS_REG_CONFIG_ADDRESS, &status);
+        if (err == ESP_OK && (status & ADS_REG_CONFIG_OS_MASK) != 0) {
+            return read_register(ads, ADS_REG_CONVERSION_ADDRESS, out);
+        }
     }
+    ESP_LOGW(TAG, "conversion not ready: %s", esp_err_to_name(err));
+    return (err != ESP_OK) ? err : ESP_ERR_TIMEOUT;
+}
 
-    uint16_t status = 0;
-    do {
-        read_register(ads, ADS_REG_CONFIG_ADDRESS, &status);
-    } while ((status & ADS_REG_CONFIG_OS_MASK) == 0);
+static uint16_t measure_differential(ads1115_t *ads, uint16_t mux_setting)
+{
+    uint16_t raw = 0;
+    measure(ads, mux_setting, &raw);
+    return raw;
+}
 
-    uint16_t raw_value = 0;
-    read_register(ads, ADS_REG_CONVERSION_ADDRESS, &raw_value);
 
-    return raw_value;
+esp_err_t ads1115_read_raw(ads1115_t *ads, uint8_t channel, uint16_t *out)
+{
+    uint16_t mux_setting;
+    switch(channel) {
+        case 0: mux_setting = ADS_REG_CONFIG_MUX_0_GND; break;
+        case 1: mux_setting = ADS_REG_CONFIG_MUX_1_GND; break;
+        case 2: mux_setting = ADS_REG_CONFIG_MUX_2_GND; break;
+        case 3: mux_setting = ADS_REG_CONFIG_MUX_3_GND; break;
+        default: return ESP_ERR_INVALID_ARG;
+    }
+    return measure(ads, mux_setting, out);
 }
 
 
